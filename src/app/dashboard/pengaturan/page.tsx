@@ -31,6 +31,7 @@ export default function PengaturanPage() {
   // SATPAM & FETCH DATA
   useEffect(() => {
     const checkUserAndFetch = async () => {
+      
       // 1. Cek Login
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
@@ -60,7 +61,6 @@ export default function PengaturanPage() {
     };
 
     checkUserAndFetch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 
   const handleSimpan = async () => {

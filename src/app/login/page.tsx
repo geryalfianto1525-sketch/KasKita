@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,28 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
 
   const router = useRouter();
+
+    useEffect(() => {
+    const checkExistingSession = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (session) {
+        // Cek apakah dia siswa
+        const { data: dataSiswa } = await supabase
+          .from("siswa")
+          .select("id")
+          .eq("email", session.user.email)
+          .maybeSingle();
+
+        if (dataSiswa) {
+          router.push("/siswa");
+        } else {
+          router.push("/dashboard");
+        }
+      }
+    };
+    checkExistingSession();
+  }, [router]);
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();

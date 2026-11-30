@@ -62,7 +62,6 @@ export default function KelolaSiswa() {
     };
 
     checkUserAndFetch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 
   const handleTambah = async () => {

@@ -13,11 +13,18 @@ const supabase = createClient(supabaseUrl, supabaseKey);
 
 export default function LoginPage() {
   const [isLogin, setIsLogin] = useState(true);
+  const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState<"error" | "success">("error");
   const [showPassword, setShowPassword] = useState(false);
+
+  const showMessage = (text: string, type: "error" | "success" = "error") => {
+    setMessage(text);
+    setMessageType(type);
+  };
 
   const router = useRouter();
 
@@ -48,10 +55,23 @@ export default function LoginPage() {
     setLoading(true);
     setMessage("");
 
+    if (isForgotPassword) {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) {
+        showMessage("Gagal mengirim email: " + error.message);
+      } else {
+        showMessage("Tautan reset kata sandi telah dikirim ke email Anda. Silakan cek kotak masuk Anda.", "success");
+      }
+      setLoading(false);
+      return;
+    }
+
     if (isLogin) {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
-        setMessage("Login Gagal: " + error.message);
+        showMessage("Login Gagal: " + error.message);
       } else {
         const { data: dataSiswa } = await supabase
           .from("siswa")
@@ -68,10 +88,16 @@ export default function LoginPage() {
       }
     } else {
       const { error } = await supabase.auth.signUp({ email, password });
-      if (error) setMessage("Daftar Gagal: " + error.message);
-      else { setMessage("Pendaftaran berhasil! Silakan klik Masuk."); setIsLogin(true); }
+      if (error) showMessage("Daftar Gagal: " + error.message);
+      else { showMessage("Pendaftaran berhasil! Silakan klik Masuk.", "success"); setIsLogin(true); }
     }
     setLoading(false);
+  };
+
+  const toggleForgotPassword = () => {
+    setIsForgotPassword(!isForgotPassword);
+    setMessage("");
+    setPassword("");
   };
 
   return (
@@ -122,13 +148,15 @@ export default function LoginPage() {
           <div className="mb-10">
             {/* 4. BADGE LOGIN (Warna dasar gelap, border tipis biru) */}
             <span className="inline-block bg-[#0f172a] text-blue-400 text-[10px] tracking-widest font-bold px-3 py-1.5 rounded-sm mb-6 border border-blue-900/50 uppercase">
-              Login Account
+              {isForgotPassword ? "Reset Kata Sandi" : "Login Account"}
             </span>
             <h2 className="text-3xl font-semibold mb-3 text-white tracking-tight">
-              {isLogin ? "Masuk Akun" : "Daftar Akun"}
+              {isForgotPassword ? "Lupa Kata Sandi" : isLogin ? "Masuk Akun" : "Daftar Akun"}
             </h2>
             <p className="text-slate-500 text-sm">
-              {isLogin ? "Silakan masukkan detail Anda untuk melanjutkan." : "Buat akun untuk mulai mengelola kas."}
+              {isForgotPassword
+                ? "Masukkan email akun Anda. Kami akan mengirim tautan untuk membuat kata sandi baru."
+                : isLogin ? "Silakan masukkan detail Anda untuk melanjutkan." : "Buat akun untuk mulai mengelola kas."}
             </p>
           </div>
 
@@ -146,38 +174,56 @@ export default function LoginPage() {
               />
             </div>
 
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Kata Sandi</label>
-              <div className="relative">
-                <Input
-                  type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="bg-[#0a0a0a] border-white/10 text-white placeholder:text-slate-700 h-12 pr-10 focus-visible:ring-1 focus-visible:ring-blue-500/50 rounded-md transition-all"
-                />
+            {!isForgotPassword && (
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Kata Sandi</label>
+                <div className="relative">
+                  <Input
+                    type={showPassword ? "text" : "password"}
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    className="bg-[#0a0a0a] border-white/10 text-white placeholder:text-slate-700 h-12 pr-10 focus-visible:ring-1 focus-visible:ring-blue-500/50 rounded-md transition-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-3.5 text-slate-500 hover:text-slate-300 transition-colors"
+                  >
+                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {message && (
+              <p
+                className={`text-xs font-semibold p-3 rounded-md border text-center ${
+                  messageType === "success"
+                    ? "text-emerald-400 bg-emerald-950/20 border-emerald-900/30"
+                    : "text-red-400 bg-red-950/20 border-red-900/30"
+                }`}
+              >
+                {message}
+              </p>
+            )}
+
+            {!isForgotPassword && (
+              <div className="flex items-center justify-between pt-2">
+                <div className="flex items-center space-x-2">
+                  <input type="checkbox" id="remember" className="w-3.5 h-3.5 rounded-sm border-white/10 bg-[#0a0a0a] accent-blue-600 cursor-pointer" />
+                  <label htmlFor="remember" className="text-xs text-slate-400 cursor-pointer hover:text-slate-300 transition-colors">Ingat saya</label>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-3.5 text-slate-500 hover:text-slate-300 transition-colors"
+                  onClick={toggleForgotPassword}
+                  className="text-xs text-blue-500 hover:text-blue-400 font-medium transition-colors"
                 >
-                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  Lupa kata sandi?
                 </button>
               </div>
-            </div>
-
-            {message && <p className="text-xs font-semibold text-red-400 bg-red-950/20 p-3 rounded-md border border-red-900/30 text-center">{message}</p>}
-
-            <div className="flex items-center justify-between pt-2">
-              <div className="flex items-center space-x-2">
-                <input type="checkbox" id="remember" className="w-3.5 h-3.5 rounded-sm border-white/10 bg-[#0a0a0a] accent-blue-600 cursor-pointer" />
-                <label htmlFor="remember" className="text-xs text-slate-400 cursor-pointer hover:text-slate-300 transition-colors">Ingat saya</label>
-              </div>
-              <button type="button" onClick={() => { }} className="text-xs text-blue-500 hover:text-blue-400 font-medium transition-colors">
-                Lupa kata sandi?
-              </button>
-            </div>
+            )}
 
             {/* 6. TOMBOL SOLID BIRU (Tanpa gradien norak, murni warna solid) */}
             <Button
@@ -185,20 +231,35 @@ export default function LoginPage() {
               disabled={loading}
               className="w-full bg-blue-600 hover:bg-blue-500 text-white h-12 rounded-md font-semibold text-sm tracking-wide transition-all mt-4 shadow-[0_0_20px_rgba(37,99,235,0.2)]"
             >
-              {loading ? "MEMPROSES..." : "MASUK"}
+              {loading
+                ? "MEMPROSES..."
+                : isForgotPassword ? "KIRIM TAUTAN RESET" : "MASUK"}
             </Button>
+
+            {isForgotPassword && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={toggleForgotPassword}
+                className="w-full text-slate-400 hover:text-white h-10 rounded-md font-medium text-sm transition-all"
+              >
+                ← Kembali ke Halaman Masuk
+              </Button>
+            )}
           </form>
 
-          <div className="mt-8 text-left text-xs text-slate-500">
-            {isLogin ? "Belum punya akun? " : "Sudah punya akun? "}
-            <button
-              type="button"
-              onClick={() => { setIsLogin(!isLogin); setMessage(""); }}
-              className="text-blue-500 font-bold hover:text-blue-400 transition-colors hover:underline"
-            >
-              {isLogin ? "Daftar di sini" : "Masuk di sini"}
-            </button>
-          </div>
+          {!isForgotPassword && (
+            <div className="mt-8 text-left text-xs text-slate-500">
+              {isLogin ? "Belum punya akun? " : "Sudah punya akun? "}
+              <button
+                type="button"
+                onClick={() => { setIsLogin(!isLogin); setMessage(""); }}
+                className="text-blue-500 font-bold hover:text-blue-400 transition-colors hover:underline"
+              >
+                {isLogin ? "Daftar di sini" : "Masuk di sini"}
+              </button>
+            </div>
+          )}
 
         </div>
       </div>
